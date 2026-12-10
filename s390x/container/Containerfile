@@ -8,7 +8,7 @@
 # Run:    podman run --init ...   (--init matters: without a reaping PID 1 the daemon's pipe tests see zombies)
 # UBI 9.7 matches a RHEL 9.7 host (glibc 2.34), so the artifacts run on the host directly. gcc-toolset-14 and
 # ninja-build come from the full RHEL repos, which podman passes in from a registered RHEL host (Simple Content Access).
-# Built on glibc 2.34, the artifacts also run on RHEL 10 (checked in the RHEL 10.3 image:
+# Built on glibc 2.34, the artifacts also run on RHEL 10 (checked in a RHEL 10.3 image:
 # node:ffi, the OpenTUI render and the native libraries all load). A UBI 10 build (glibc 2.39) would not run on RHEL 9.
 FROM registry.access.redhat.com/ubi9/ubi:9.7
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]

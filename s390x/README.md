@@ -12,6 +12,13 @@ pieces are built on s390x.
 | `container/patches/` | OpenTUI s390x target, big-endian scene-style and libc++ fixes, test fixes; process-daemon Ghostty 0.17 FFI patches |
 | `container/tests/` | Smoke tests for `node:ffi`, SEA, the OpenTUI render and node-pty |
 | `perfetto/` | Perfetto v59.2 big-endian patch, plus build scripts for `trace_processor_shell` (protobuf v36.1) and `perfetto-mcp-rs` |
+| `scripts/sea-on-z.sh` | Moves the `build:node` output to s390x and generates the SEA there |
+| `scripts/run-container.sh` | Runtime container with the binary, config, data and work directories on host mounts |
+| `scripts/zstage.sh` | Staged end-to-end checks: start-up, one prompt, built-in tools, sessions, a run past 300 s |
+| `scripts/agent-setup.sh` | Installs AGENTS.md, skills and permission rules into the runtime container's config |
+
+Prebuilt binaries (opencode, the `--shared-ffi` Node, `libopentui.so`, `opencode-pty`, node-pty) are attached to this
+fork's releases.
 
 ## Build the native pieces (on s390x)
 
@@ -35,6 +42,11 @@ bun run --cwd packages/cli build:node
 ```
 
 ripgrep 16.0.0 ships an official s390x build and is embedded as on other targets.
+
+Run the final `--build-sea` step on s390x. A little-endian host's Node writes the target's `.init_array` pointers
+in its own byte order, and the binary then segfaults in `__libc_start_main` before any JavaScript runs. Copy
+`dist-node/` (the bundle, `assets/` and `sea.json`, with asset paths made relative and `executable` pointing at
+the s390x `node-ffi`) to Z and run `node --build-sea dist-node/sea.json` there. `scripts/sea-on-z.sh` does this.
 
 ## Perfetto (trace_processor_shell and perfetto-mcp-rs)
 
