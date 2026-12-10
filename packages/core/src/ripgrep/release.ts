@@ -29,6 +29,11 @@ export const PLATFORM = {
     extension: "tar.gz",
     sha256: "54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
   },
+  "s390x-linux": {
+    platform: "s390x-unknown-linux-gnu",
+    extension: "tar.gz",
+    sha256: "ef1deed920962602a1209ff6817be05e3aa46715d3eb8ff9a8fd7cf198e4240a",
+  },
   "arm64-win32": {
     platform: "aarch64-pc-windows-msvc",
     extension: "zip",

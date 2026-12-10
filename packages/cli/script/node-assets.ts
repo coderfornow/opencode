@@ -26,17 +26,19 @@ export async function collectNodeAssets(target: NodeTarget) {
     ...(target.platform === "linux" ? { libc: "glibc" as const } : {}),
   })
   const ripgrep = await resolveRipgrep({ os: target.platform, arch: target.arch })
-  const ptyEntry = fileURLToPath(import.meta.resolve(target.nodePtyPackage))
-  const ptyRoot = path.resolve(path.dirname(ptyEntry), "..")
   const assets: NodeAsset[] = [
-    ...getNodeAssets({
-      platform: target.platform,
-      arch: target.arch,
-      ...(target.platform === "linux" ? { libc: "glibc" as const } : {}),
-    }),
-    { key: target.parcelWatcherAsset, source: fileURLToPath(import.meta.resolve(target.parcelWatcherPackage)) },
-    { key: target.fffAsset, source: fileURLToPath(import.meta.resolve(target.fffPackage)) },
-    { key: target.fffFfiAsset, source: fileURLToPath(import.meta.resolve(target.fffFfiPackage)) },
+    ...(target.arch === "s390x"
+      ? s390xOpentui()
+      : getNodeAssets({
+          platform: target.platform,
+          arch: target.arch,
+          ...(target.platform === "linux" ? { libc: "glibc" as const } : {}),
+        })),
+    ...[
+      [target.parcelWatcherAsset, target.parcelWatcherPackage],
+      [target.fffAsset, target.fffPackage],
+      [target.fffFfiAsset, target.fffFfiPackage],
+    ].flatMap(([key, name]) => (key && name ? [{ key, source: fileURLToPath(import.meta.resolve(name)) }] : [])),
     {
       key: photonWasmAsset,
       source: fileURLToPath(import.meta.resolve(photonWasmAsset)),
@@ -47,16 +49,42 @@ export async function collectNodeAssets(target: NodeTarget) {
     })),
     ...(opencodePty && target.opencodePtyAsset ? [{ key: target.opencodePtyAsset, source: opencodePty.source }] : []),
     ...(ripgrep ? [{ key: target.ripgrepAsset, source: ripgrep.path }] : []),
-    ...(await collectFiles(ptyRoot))
-      .filter((relative) => !relative.endsWith(".map") && !relative.endsWith(".pdb"))
-      .map((relative) => ({
-        key: `${target.nodePtyPackage}/${relative}`,
-        source: path.join(ptyRoot, relative),
-      })),
+    ...(target.arch === "s390x" ? await s390xNodePty(target) : await nodePty(target)),
   ]
   const unique = [...new Map(assets.map((asset) => [asset.key, asset])).values()]
   await Promise.all(unique.map((asset) => stat(asset.source)))
   return unique
+}
+
+async function nodePty(target: NodeTarget) {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.resolve(target.nodePtyPackage))), "..")
+  return (await collectFiles(root))
+    .filter((relative) => !relative.endsWith(".map") && !relative.endsWith(".pdb"))
+    .map((relative) => ({ key: `${target.nodePtyPackage}/${relative}`, source: path.join(root, relative) }))
+}
+
+// s390x has no npm packages for OpenTUI or node-pty. Builds made on the machine (see docs/s390x.md) come in through
+// these variables and are staged under the keys the runtime already looks for; a build without them ships without
+// the TUI or the node-pty terminal, which agent runs don't use.
+function s390xOpentui() {
+  const source = process.env.OPENCODE_S390X_OPENTUI_LIB
+  return source ? [{ key: "@opentui/core-linux-s390x/libopentui.so", source: path.resolve(source) }] : []
+}
+
+// A node-pty package directory built from source: keep its JavaScript and the built addon, not the build tree.
+async function s390xNodePty(target: NodeTarget) {
+  const source = process.env.OPENCODE_S390X_NODE_PTY_DIR
+  if (!source) return []
+  const root = path.resolve(source)
+  return (await collectFiles(root))
+    .filter(
+      (relative) =>
+        relative === "package.json" ||
+        relative.startsWith(`lib${path.sep}`) ||
+        (path.dirname(relative) === path.join("build", "Release") && !relative.endsWith(".map")),
+    )
+    .filter((relative) => !relative.includes(`${path.sep}test${path.sep}`) && !relative.endsWith(".test.js"))
+    .map((relative) => ({ key: `${target.nodePtyPackage}/${relative}`, source: path.join(root, relative) }))
 }
 
 export async function hashNodeAssets(assets: readonly NodeAsset[]) {

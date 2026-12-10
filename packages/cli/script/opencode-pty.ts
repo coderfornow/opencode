@@ -20,6 +20,14 @@ const pty = createRequire(core.resolve("@opencode/pty/package.json"))
 
 export async function resolveOpencodePty(target: Target): Promise<OpencodePtyAsset | undefined> {
   if (target.platform !== "darwin" && target.platform !== "linux" && target.platform !== "win32") return undefined
+  // No npm package is published for s390x: a binary built on the machine comes in through OPENCODE_S390X_PTY_BIN.
+  // Without it the build ships no persistent PTY, which only the TUI's terminal panel needs.
+  if (target.platform === "linux" && target.arch === "s390x") {
+    const s390x = process.env.OPENCODE_S390X_PTY_BIN
+    if (!s390x) return undefined
+    const source = path.resolve(s390x)
+    return { source, version: "local", sha256: createHash("sha256").update(await readFile(source)).digest("hex") }
+  }
   if (target.arch !== "arm64" && target.arch !== "x64") return undefined
 
   const suffix = [target.platform, target.arch, target.platform === "linux" ? (target.libc ?? "glibc") : undefined]

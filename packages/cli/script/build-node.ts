@@ -42,8 +42,10 @@ const allTargets = [
   nodeTarget("win32", "arm64"),
   nodeTarget("win32", "x64"),
 ]
+// Built only on request: s390x needs a Node with node:ffi and native helpers built on the machine (docs/s390x.md).
+const requestedOnly = [nodeTarget("linux", "s390x")]
 const targets = requested
-  ? allTargets.filter((target) => targetName(target) === requested)
+  ? [...allTargets, ...requestedOnly].filter((target) => targetName(target) === requested)
   : single || bundleOnly
     ? [nodeTarget(process.platform, process.arch)]
     : allTargets
@@ -181,6 +183,9 @@ async function resolveHostNode() {
 
 async function resolveTargetNode(target: NodeTarget, host?: string) {
   if (host && target.platform === process.platform && target.arch === process.arch) return host
+  // A Node built elsewhere, such as s390x's --shared-ffi build, since nodejs.org's s390x Node lacks node:ffi.
+  const override = process.env[`OPENCODE_NODE_EXECUTABLE_${targetName(target).toUpperCase().replace("-", "_")}`]
+  if (override) return realpath(override)
   const cache = path.resolve(dir, ".cache", "node")
   const platform = target.platform === "win32" ? "win" : target.platform
   const archiveName = `node-v${NODE_VERSION}-${platform}-${target.arch}`
