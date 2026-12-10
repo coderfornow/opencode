@@ -29,6 +29,11 @@
       "bun": "./src/runtime/import.bun.ts",
       "node": "./src/runtime/import.node.ts",
       "default": "./src/runtime/import.bun.ts"
+    },
+    "#no-timeout-fetch": {
+      "bun": "./src/no-timeout-fetch.bun.ts",
+      "node": "./src/no-timeout-fetch.node.ts",
+      "default": "./src/no-timeout-fetch.bun.ts"
     }
   },
   "scripts": {
@@ -51,7 +56,8 @@
     "minimatch": "10.2.5",
     "npm-package-arg": "13.0.2",
     "open": "11.0.4",
-    "pacote": "21.5.1"
+    "pacote": "21.5.1",
+    "undici": "8.12.3"
   },
   "devDependencies": {
     "@tsconfig/bun": "catalog:",
