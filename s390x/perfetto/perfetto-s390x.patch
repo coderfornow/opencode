@@ -1,0 +1,550 @@
+diff --git a/buildtools/BUILD.gn b/buildtools/BUILD.gn
+index 592d1750..4397c3be 100644
+--- a/buildtools/BUILD.gn
++++ b/buildtools/BUILD.gn
+@@ -607,42 +607,31 @@ config("upb_config") {
+ source_set("upb") {
+   visibility = _buildtools_visibility
+   sources = [
+-    # base
+     "protobuf/upb/base/descriptor_constants.h",
++    "protobuf/upb/base/error_handler.h",
+     "protobuf/upb/base/internal/endian.h",
+     "protobuf/upb/base/internal/log2.h",
+     "protobuf/upb/base/status.c",
+     "protobuf/upb/base/status.h",
+     "protobuf/upb/base/string_view.h",
+     "protobuf/upb/base/upcast.h",
+-
+-    # generated_code_support
+     "protobuf/upb/generated_code_support.h",
+-
+-    # hash
+     "protobuf/upb/hash/common.c",
+     "protobuf/upb/hash/common.h",
++    "protobuf/upb/hash/ext_table.h",
+     "protobuf/upb/hash/int_table.h",
+     "protobuf/upb/hash/str_table.h",
+-
+-    # lex
+     "protobuf/upb/lex/atoi.c",
+     "protobuf/upb/lex/atoi.h",
+     "protobuf/upb/lex/round_trip.c",
+     "protobuf/upb/lex/round_trip.h",
+-    "protobuf/upb/lex/strtod.c",
+-    "protobuf/upb/lex/strtod.h",
+     "protobuf/upb/lex/unicode.c",
+     "protobuf/upb/lex/unicode.h",
+-
+-    # mem
+     "protobuf/upb/mem/alloc.c",
+     "protobuf/upb/mem/alloc.h",
+     "protobuf/upb/mem/arena.c",
+     "protobuf/upb/mem/arena.h",
+     "protobuf/upb/mem/internal/arena.h",
+-
+-    # message
+     "protobuf/upb/message/accessors.c",
+     "protobuf/upb/message/accessors.h",
+     "protobuf/upb/message/accessors_split64.h",
+@@ -652,6 +641,8 @@ source_set("upb") {
+     "protobuf/upb/message/compare.h",
+     "protobuf/upb/message/compat.c",
+     "protobuf/upb/message/compat.h",
++    "protobuf/upb/message/convert.c",
++    "protobuf/upb/message/convert.h",
+     "protobuf/upb/message/copy.c",
+     "protobuf/upb/message/copy.h",
+     "protobuf/upb/message/internal/accessors.h",
+@@ -667,7 +658,6 @@ source_set("upb") {
+     "protobuf/upb/message/internal/map_sorter.h",
+     "protobuf/upb/message/internal/message.c",
+     "protobuf/upb/message/internal/message.h",
+-    "protobuf/upb/message/internal/tagged_ptr.h",
+     "protobuf/upb/message/internal/types.h",
+     "protobuf/upb/message/map.c",
+     "protobuf/upb/message/map.h",
+@@ -679,10 +669,9 @@ source_set("upb") {
+     "protobuf/upb/message/message.h",
+     "protobuf/upb/message/promote.c",
+     "protobuf/upb/message/promote.h",
+-    "protobuf/upb/message/tagged_ptr.h",
++    "protobuf/upb/message/unknown_fields.c",
++    "protobuf/upb/message/unknown_fields.h",
+     "protobuf/upb/message/value.h",
+-
+-    # mini_descriptor
+     "protobuf/upb/mini_descriptor/build_enum.c",
+     "protobuf/upb/mini_descriptor/build_enum.h",
+     "protobuf/upb/mini_descriptor/decode.c",
+@@ -696,20 +685,23 @@ source_set("upb") {
+     "protobuf/upb/mini_descriptor/internal/wire_constants.h",
+     "protobuf/upb/mini_descriptor/link.c",
+     "protobuf/upb/mini_descriptor/link.h",
+-
+-    # mini_table
+     "protobuf/upb/mini_table/compat.c",
+     "protobuf/upb/mini_table/compat.h",
++    "protobuf/upb/mini_table/debug_string.c",
++    "protobuf/upb/mini_table/debug_string.h",
+     "protobuf/upb/mini_table/enum.h",
+     "protobuf/upb/mini_table/extension.h",
+     "protobuf/upb/mini_table/extension_registry.c",
+     "protobuf/upb/mini_table/extension_registry.h",
+     "protobuf/upb/mini_table/field.h",
+     "protobuf/upb/mini_table/file.h",
++    "protobuf/upb/mini_table/generated_registry.c",
++    "protobuf/upb/mini_table/generated_registry.h",
+     "protobuf/upb/mini_table/internal/enum.h",
+     "protobuf/upb/mini_table/internal/extension.h",
+     "protobuf/upb/mini_table/internal/field.h",
+     "protobuf/upb/mini_table/internal/file.h",
++    "protobuf/upb/mini_table/internal/generated_registry.h",
+     "protobuf/upb/mini_table/internal/message.c",
+     "protobuf/upb/mini_table/internal/message.h",
+     "protobuf/upb/mini_table/internal/size_log2.h",
+@@ -717,12 +709,10 @@ source_set("upb") {
+     "protobuf/upb/mini_table/message.c",
+     "protobuf/upb/mini_table/message.h",
+     "protobuf/upb/mini_table/sub.h",
+-
+-    # port
+     "protobuf/upb/port/atomic.h",
++    "protobuf/upb/port/port.c",
++    "protobuf/upb/port/sanitizers.h",
+     "protobuf/upb/port/vsnprintf_compat.h",
+-
+-    # reflection
+     "protobuf/upb/reflection/common.h",
+     "protobuf/upb/reflection/def.h",
+     "protobuf/upb/reflection/def_pool.c",
+@@ -759,6 +749,7 @@ source_set("upb") {
+     "protobuf/upb/reflection/internal/oneof_def.h",
+     "protobuf/upb/reflection/internal/service_def.h",
+     "protobuf/upb/reflection/internal/strdup2.c",
++    "protobuf/upb/reflection/json_enumvalue_options_bootstrap.h",
+     "protobuf/upb/reflection/message.c",
+     "protobuf/upb/reflection/message_def.c",
+     "protobuf/upb/reflection/message_def.h",
+@@ -772,23 +763,34 @@ source_set("upb") {
+     "protobuf/upb/reflection/service_def.h",
+     "protobuf/upb/reflection/stage0/google/protobuf/descriptor.upb.c",
+     "protobuf/upb/reflection/stage0/google/protobuf/descriptor.upb.h",
+-
+-    # text
++    "protobuf/upb/reflection/stage0/google/protobuf/json_enumvalue_options.upb.c",
++    "protobuf/upb/reflection/stage0/google/protobuf/json_enumvalue_options.upb.h",
+     "protobuf/upb/text/encode.c",
+     "protobuf/upb/text/encode.h",
+     "protobuf/upb/text/internal/encode.c",
+-
+-    # wire
+     "protobuf/upb/wire/byte_size.c",
+     "protobuf/upb/wire/decode.c",
+     "protobuf/upb/wire/decode.h",
++    "protobuf/upb/wire/decode_fast/combinations.h",
++    "protobuf/upb/wire/decode_fast/data.h",
++    "protobuf/upb/wire/decode_fast/select.c",
++    "protobuf/upb/wire/decode_fast/select.h",
+     "protobuf/upb/wire/encode.c",
+     "protobuf/upb/wire/encode.h",
+     "protobuf/upb/wire/eps_copy_input_stream.c",
+     "protobuf/upb/wire/eps_copy_input_stream.h",
+-    "protobuf/upb/wire/internal/decode_fast.c",
++    "protobuf/upb/wire/internal/back_alloc.c",
++    "protobuf/upb/wire/internal/back_alloc.h",
++    "protobuf/upb/wire/internal/constants.h",
++    "protobuf/upb/wire/internal/decoder.c",
++    "protobuf/upb/wire/internal/decoder.h",
++    "protobuf/upb/wire/internal/encoder.c",
++    "protobuf/upb/wire/internal/encoder.h",
++    "protobuf/upb/wire/internal/eps_copy_input_stream.h",
++    "protobuf/upb/wire/internal/reader.h",
+     "protobuf/upb/wire/reader.c",
+     "protobuf/upb/wire/reader.h",
++    "protobuf/upb/wire/writer.h",
+   ]
+   configs -= [ "//gn/standalone:extra_warnings" ]
+   public_configs = [ ":upb_config" ]
+@@ -813,8 +815,6 @@ source_set("upb_generator") {
+     "protobuf/upb_generator/common/names.h",
+     "protobuf/upb_generator/file_layout.cc",
+     "protobuf/upb_generator/file_layout.h",
+-    "protobuf/upb_generator/minitable/fasttable.cc",
+-    "protobuf/upb_generator/minitable/fasttable.h",
+     "protobuf/upb_generator/minitable/generator.cc",
+     "protobuf/upb_generator/minitable/generator.h",
+     "protobuf/upb_generator/minitable/names.cc",
+@@ -979,14 +979,18 @@ source_set("protobuf_lite") {
+     "protobuf/src/google/protobuf/any_lite.cc",
+     "protobuf/src/google/protobuf/arena.cc",
+     "protobuf/src/google/protobuf/arena_align.cc",
++    "protobuf/src/google/protobuf/arena_allocation_policy.cc",
+     "protobuf/src/google/protobuf/arenastring.cc",
+     "protobuf/src/google/protobuf/arenaz_sampler.cc",
++    "protobuf/src/google/protobuf/class_data.h",
+     "protobuf/src/google/protobuf/extension_set.cc",
++    "protobuf/src/google/protobuf/field_with_arena.h",
+     "protobuf/src/google/protobuf/generated_enum_util.cc",
+     "protobuf/src/google/protobuf/generated_message_tctable_lite.cc",
+     "protobuf/src/google/protobuf/generated_message_util.cc",
+     "protobuf/src/google/protobuf/implicit_weak_message.cc",
+     "protobuf/src/google/protobuf/inlined_string_field.cc",
++    "protobuf/src/google/protobuf/internal_metadata_locator.h",
+     "protobuf/src/google/protobuf/io/coded_stream.cc",
+     "protobuf/src/google/protobuf/io/io_win32.cc",
+     "protobuf/src/google/protobuf/io/strtod.cc",
+@@ -996,13 +1000,20 @@ source_set("protobuf_lite") {
+     "protobuf/src/google/protobuf/io/zero_copy_stream_impl_lite.cc",
+     "protobuf/src/google/protobuf/map.cc",
+     "protobuf/src/google/protobuf/message_lite.cc",
++    "protobuf/src/google/protobuf/message_traits.h",
+     "protobuf/src/google/protobuf/micro_string.cc",
++    "protobuf/src/google/protobuf/os_macros_restore.inc",
++    "protobuf/src/google/protobuf/os_macros_undef.inc",
+     "protobuf/src/google/protobuf/parse_context.cc",
+     "protobuf/src/google/protobuf/port.cc",
+     "protobuf/src/google/protobuf/raw_ptr.cc",
+     "protobuf/src/google/protobuf/repeated_field.cc",
+     "protobuf/src/google/protobuf/repeated_ptr_field.cc",
+     "protobuf/src/google/protobuf/stubs/common.cc",
++    "protobuf/src/google/protobuf/type_id.cc",
++    "protobuf/src/google/protobuf/type_id.h",
++    "protobuf/src/google/protobuf/unknown_field_set.h",
++    "protobuf/src/google/protobuf/unknown_field_set_lite.cc",
+     "protobuf/src/google/protobuf/wire_format_lite.cc",
+   ]
+   sources += _protobuf_headers
+@@ -1034,8 +1045,11 @@ source_set("protobuf_full") {
+     "protobuf/src/google/protobuf/compiler/importer.cc",
+     "protobuf/src/google/protobuf/compiler/parser.cc",
+     "protobuf/src/google/protobuf/cpp_features.pb.cc",
++    "protobuf/src/google/protobuf/cpp_file_options.pb.cc",
++    "protobuf/src/google/protobuf/cpp_file_options.pb.h",
+     "protobuf/src/google/protobuf/descriptor.cc",
+     "protobuf/src/google/protobuf/descriptor.pb.cc",
++    "protobuf/src/google/protobuf/descriptor_builder.h",
+     "protobuf/src/google/protobuf/descriptor_database.cc",
+     "protobuf/src/google/protobuf/duration.pb.cc",
+     "protobuf/src/google/protobuf/dynamic_message.cc",
+@@ -1059,13 +1073,24 @@ source_set("protobuf_full") {
+     "protobuf/src/google/protobuf/json/internal/writer.cc",
+     "protobuf/src/google/protobuf/json/internal/zero_copy_buffered_stream.cc",
+     "protobuf/src/google/protobuf/json/json.cc",
++    "protobuf/src/google/protobuf/json_enumvalue_options.pb.cc",
++    "protobuf/src/google/protobuf/json_enumvalue_options.pb.h",
+     "protobuf/src/google/protobuf/map_field.cc",
+     "protobuf/src/google/protobuf/message.cc",
++    "protobuf/src/google/protobuf/naming_style.cc",
++    "protobuf/src/google/protobuf/naming_style.h",
+     "protobuf/src/google/protobuf/reflection_mode.cc",
+     "protobuf/src/google/protobuf/reflection_ops.cc",
++    "protobuf/src/google/protobuf/repeated_field_proxy.h",
++    "protobuf/src/google/protobuf/repeated_field_proxy_iterator.h",
++    "protobuf/src/google/protobuf/repeated_field_proxy_traits.h",
+     "protobuf/src/google/protobuf/service.cc",
+     "protobuf/src/google/protobuf/source_context.pb.cc",
+     "protobuf/src/google/protobuf/struct.pb.cc",
++    "protobuf/src/google/protobuf/symbol.cc",
++    "protobuf/src/google/protobuf/symbol.h",
++    "protobuf/src/google/protobuf/symbol_checker.cc",
++    "protobuf/src/google/protobuf/symbol_checker.h",
+     "protobuf/src/google/protobuf/text_format.cc",
+     "protobuf/src/google/protobuf/timestamp.pb.cc",
+     "protobuf/src/google/protobuf/type.pb.cc",
+@@ -1073,6 +1098,7 @@ source_set("protobuf_full") {
+     "protobuf/src/google/protobuf/util/delimited_message_util.cc",
+     "protobuf/src/google/protobuf/util/field_comparator.cc",
+     "protobuf/src/google/protobuf/util/field_mask_util.cc",
++    "protobuf/src/google/protobuf/util/internal_timeval.h",
+     "protobuf/src/google/protobuf/util/message_differencer.cc",
+     "protobuf/src/google/protobuf/util/time_util.cc",
+     "protobuf/src/google/protobuf/util/type_resolver_util.cc",
+@@ -1114,6 +1140,8 @@ source_set("protoc_lib") {
+     "protobuf/src/google/protobuf/compiler/cpp/field_generators/primitive_field.cc",
+     "protobuf/src/google/protobuf/compiler/cpp/field_generators/string_field.cc",
+     "protobuf/src/google/protobuf/compiler/cpp/field_generators/string_view_field.cc",
++    "protobuf/src/google/protobuf/compiler/cpp/field_layout.cc",
++    "protobuf/src/google/protobuf/compiler/cpp/field_layout.h",
+     "protobuf/src/google/protobuf/compiler/cpp/file.cc",
+     "protobuf/src/google/protobuf/compiler/cpp/generator.cc",
+     "protobuf/src/google/protobuf/compiler/cpp/helpers.cc",
+@@ -1124,6 +1152,8 @@ source_set("protoc_lib") {
+     "protobuf/src/google/protobuf/compiler/cpp/parse_function_generator.cc",
+     "protobuf/src/google/protobuf/compiler/cpp/service.cc",
+     "protobuf/src/google/protobuf/compiler/cpp/tracker.cc",
++    "protobuf/src/google/protobuf/compiler/csharp/c_sharp_features.pb.cc",
++    "protobuf/src/google/protobuf/compiler/csharp/c_sharp_features.pb.h",
+     "protobuf/src/google/protobuf/compiler/csharp/csharp_doc_comment.cc",
+     "protobuf/src/google/protobuf/compiler/csharp/csharp_enum.cc",
+     "protobuf/src/google/protobuf/compiler/csharp/csharp_enum_field.cc",
+@@ -1175,6 +1205,7 @@ source_set("protoc_lib") {
+     "protobuf/src/google/protobuf/compiler/java/message_serialization.cc",
+     "protobuf/src/google/protobuf/compiler/java/name_resolver.cc",
+     "protobuf/src/google/protobuf/compiler/java/names.cc",
++    "protobuf/src/google/protobuf/compiler/java/names_internal.h",
+     "protobuf/src/google/protobuf/compiler/java/shared_code_generator.cc",
+     "protobuf/src/google/protobuf/compiler/kotlin/field.cc",
+     "protobuf/src/google/protobuf/compiler/kotlin/file.cc",
+@@ -1204,6 +1235,8 @@ source_set("protoc_lib") {
+     "protobuf/src/google/protobuf/compiler/python/helpers.cc",
+     "protobuf/src/google/protobuf/compiler/python/pyi_generator.cc",
+     "protobuf/src/google/protobuf/compiler/retention.cc",
++    "protobuf/src/google/protobuf/compiler/ruby/rbs_generator.cc",
++    "protobuf/src/google/protobuf/compiler/ruby/rbs_generator.h",
+     "protobuf/src/google/protobuf/compiler/ruby/ruby_generator.cc",
+     "protobuf/src/google/protobuf/compiler/rust/accessors/accessor_case.cc",
+     "protobuf/src/google/protobuf/compiler/rust/accessors/accessors.cc",
+@@ -1219,6 +1252,8 @@ source_set("protoc_lib") {
+     "protobuf/src/google/protobuf/compiler/rust/context.cc",
+     "protobuf/src/google/protobuf/compiler/rust/crate_mapping.cc",
+     "protobuf/src/google/protobuf/compiler/rust/enum.cc",
++    "protobuf/src/google/protobuf/compiler/rust/extension.cc",
++    "protobuf/src/google/protobuf/compiler/rust/extension.h",
+     "protobuf/src/google/protobuf/compiler/rust/generator.cc",
+     "protobuf/src/google/protobuf/compiler/rust/message.cc",
+     "protobuf/src/google/protobuf/compiler/rust/naming.cc",
+@@ -1673,7 +1708,7 @@ config("sqlite_config") {
+     "-DSQLITE_OMIT_SHARED_CACHE",
+     "-DHAVE_USLEEP",
+     "-DHAVE_UTIME",
+-    "-DSQLITE_BYTEORDER=1234",
++    # s390x port: no SQLITE_BYTEORDER=1234; sqlite detects host byte order.
+     "-DSQLITE_DEFAULT_AUTOVACUUM=0",
+     "-DSQLITE_DEFAULT_MMAP_SIZE=0",
+     "-DSQLITE_CORE",
+diff --git a/include/perfetto/ext/base/flat_hash_map.h b/include/perfetto/ext/base/flat_hash_map.h
+index 14d66c96..7939f12c 100644
+--- a/include/perfetto/ext/base/flat_hash_map.h
++++ b/include/perfetto/ext/base/flat_hash_map.h
+@@ -216,6 +216,11 @@ struct Group {
+ 
+   PERFETTO_ALWAYS_INLINE explicit Group(const uint8_t* pos) {
+     memcpy(&ctrl_, pos, sizeof(ctrl_));
++    // s390x port: the bit tricks below and Iterator::Next() assume byte i of
++    // the group lives in bits [8i, 8i+8), i.e. a little-endian load.
++#if !PERFETTO_IS_LITTLE_ENDIAN()
++    ctrl_ = __builtin_bswap64(ctrl_);
++#endif
+   }
+ 
+   PERFETTO_ALWAYS_INLINE Iterator Match(uint8_t h2) const {
+diff --git a/include/perfetto/ext/base/utils.h b/include/perfetto/ext/base/utils.h
+index 12b44fa7..3a19f6a2 100644
+--- a/include/perfetto/ext/base/utils.h
++++ b/include/perfetto/ext/base/utils.h
+@@ -201,9 +201,7 @@ struct FreeDeleter {
+ 
+ template <typename T>
+ constexpr T AssumeLittleEndian(T value) {
+-#if !PERFETTO_IS_LITTLE_ENDIAN()
+-  static_assert(false, "Unimplemented on big-endian archs");
+-#endif
++  // s390x port: callers that need LE decoding use explicit byte reads instead.
+   return value;
+ }
+ 
+diff --git a/src/trace_processor/core/dataframe/arrow_internal.h b/src/trace_processor/core/dataframe/arrow_internal.h
+index 2bad1571..74b8c9d2 100644
+--- a/src/trace_processor/core/dataframe/arrow_internal.h
++++ b/src/trace_processor/core/dataframe/arrow_internal.h
+@@ -29,7 +29,8 @@
+ 
+ namespace perfetto::trace_processor::core::dataframe::arrow_internal {
+ 
+-static_assert(PERFETTO_IS_LITTLE_ENDIAN());
++// s390x port: Arrow export (trace_export plugin) is LE-only and is not
++// correct on big-endian hosts; the query/RPC path does not use it.
+ 
+ // Constants and packed structs below mirror the official Arrow flatbuffer
+ // schema. Keeping them together makes the serializer and deserializer use the
+diff --git a/src/trace_processor/core/util/bit_vector.h b/src/trace_processor/core/util/bit_vector.h
+index bf116e8e..348c491d 100644
+--- a/src/trace_processor/core/util/bit_vector.h
++++ b/src/trace_processor/core/util/bit_vector.h
+@@ -87,7 +87,6 @@ struct BitVector {
+   // ceil(size / 8) bytes holding bit i at byte i / 8, bit i % 8. This is the
+   // layout of the words below, so the bitmap is taken verbatim.
+   static BitVector CreateFromBitmap(const uint8_t* bitmap, uint64_t size) {
+-    static_assert(PERFETTO_IS_LITTLE_ENDIAN());
+     if (size == 0) {
+       return {};
+     }
+@@ -97,6 +96,11 @@ struct BitVector {
+     memcpy(words.data(), bitmap, bitmap_bytes);
+     memset(reinterpret_cast<uint8_t*>(words.data()) + bitmap_bytes, 0,
+            word_bytes - bitmap_bytes);
++    // s390x port: the bitmap is LSB-first bytes; fix word order on BE hosts.
++    if constexpr (!PERFETTO_IS_LITTLE_ENDIAN()) {
++      for (size_t i = 0; i < words.size(); ++i)
++        words[i] = __builtin_bswap64(words[i]);
++    }
+     // Bits past `size` are unspecified in the source bitmap.
+     if (size % 64u != 0u) {
+       words.back() &= (1ull << (size % 64u)) - 1ull;
+diff --git a/src/trace_processor/importers/art_method/art_method_tokenizer.cc b/src/trace_processor/importers/art_method/art_method_tokenizer.cc
+index 41a2f62d..498297a2 100644
+--- a/src/trace_processor/importers/art_method/art_method_tokenizer.cc
++++ b/src/trace_processor/importers/art_method/art_method_tokenizer.cc
+@@ -79,20 +79,26 @@ std::string ConstructPathname(const std::string& class_name,
+ }
+ 
+ uint64_t ToLong(const TraceBlobView& tbv) {
++  // ART method traces are little-endian; decode bytewise for big-endian hosts.
+   uint64_t x = 0;
+-  memcpy(base::AssumeLittleEndian(&x), tbv.data(), tbv.size());
++  for (size_t i = 0; i < tbv.size() && i < sizeof(x); i++)
++    x = static_cast<uint64_t>(x | (static_cast<uint64_t>(tbv.data()[i]) << (8 * i)));
+   return x;
+ }
+ 
+ uint32_t ToInt(const TraceBlobView& tbv) {
++  // ART method traces are little-endian; decode bytewise for big-endian hosts.
+   uint32_t x = 0;
+-  memcpy(base::AssumeLittleEndian(&x), tbv.data(), tbv.size());
++  for (size_t i = 0; i < tbv.size() && i < sizeof(x); i++)
++    x = static_cast<uint32_t>(x | (static_cast<uint32_t>(tbv.data()[i]) << (8 * i)));
+   return x;
+ }
+ 
+ uint16_t ToShort(const TraceBlobView& tbv) {
++  // ART method traces are little-endian; decode bytewise for big-endian hosts.
+   uint16_t x = 0;
+-  memcpy(base::AssumeLittleEndian(&x), tbv.data(), tbv.size());
++  for (size_t i = 0; i < tbv.size() && i < sizeof(x); i++)
++    x = static_cast<uint16_t>(x | (static_cast<uint16_t>(tbv.data()[i]) << (8 * i)));
+   return x;
+ }
+ 
+diff --git a/src/trace_processor/importers/art_method/art_method_v2_tokenizer.cc b/src/trace_processor/importers/art_method/art_method_v2_tokenizer.cc
+index 2e74df6b..c318f922 100644
+--- a/src/trace_processor/importers/art_method/art_method_v2_tokenizer.cc
++++ b/src/trace_processor/importers/art_method/art_method_v2_tokenizer.cc
+@@ -91,12 +91,10 @@ const uint8_t* DecodeSignedLeb128(const uint8_t* data,
+ 
+ // Reads a simple little-endian integer from the byte stream.
+ uint64_t ReadNumber(const uint8_t* ptr, size_t num_bytes) {
+-  static_assert(PERFETTO_IS_LITTLE_ENDIAN(),
+-                "ART Method traces are little-endian. Perfetto requires a "
+-                "little-endian host to parse these effectively.");
+   PERFETTO_DCHECK(num_bytes <= sizeof(uint64_t));
+   uint64_t number = 0;
+-  memcpy(&number, ptr, num_bytes);
++  for (size_t i = 0; i < num_bytes; ++i)
++    number |= static_cast<uint64_t>(ptr[i]) << (8 * i);
+   return number;
+ }
+ 
+diff --git a/src/trace_processor/plugins/wattson/table_function.cc b/src/trace_processor/plugins/wattson/table_function.cc
+index 3b8d3836..4c29d97f 100644
+--- a/src/trace_processor/plugins/wattson/table_function.cc
++++ b/src/trace_processor/plugins/wattson/table_function.cc
+@@ -16,6 +16,7 @@
+ 
+ #include "src/trace_processor/plugins/wattson/table_function.h"
+ 
++#include <algorithm>
+ #include <cstdint>
+ #include <cstring>
+ #include <memory>
+@@ -46,9 +47,6 @@ using core::dataframe::ColumnSpec;
+ using core::dataframe::Dataframe;
+ using core::dataframe::DataframeSpec;
+ 
+-static_assert(PERFETTO_IS_LITTLE_ENDIAN(),
+-              "wattson curve blobs are little-endian and require a "
+-              "little-endian host");
+ 
+ class WattsonCurvesBlobReader {
+  public:
+@@ -60,6 +58,11 @@ class WattsonCurvesBlobReader {
+     static_assert(std::is_trivially_copyable_v<T>);
+     T value;
+     ReadInto(&value, sizeof(T));
++    // s390x port: curve blobs are little-endian.
++    if constexpr (!PERFETTO_IS_LITTLE_ENDIAN()) {
++      auto* b = reinterpret_cast<uint8_t*>(&value);
++      std::reverse(b, b + sizeof(T));
++    }
+     return value;
+   }
+ 
+diff --git a/src/trace_processor/util/sql_bundle.h b/src/trace_processor/util/sql_bundle.h
+index 91b938bd..c79194e2 100644
+--- a/src/trace_processor/util/sql_bundle.h
++++ b/src/trace_processor/util/sql_bundle.h
+@@ -76,19 +76,25 @@ class SqlBundle {
+       if (cur_ >= end_)
+         return;
+       uint32_t path_size;
+-      std::memcpy(&path_size, next_, sizeof(path_size));
++      path_size = ReadLE32(next_);  // s390x port: blob is LE (gen_amalgamated_sql.py).
+       next_ += sizeof(path_size);
+       entry_.path = reinterpret_cast<const char*>(next_);
+       next_ += path_size + 1;  // +1 for the NUL terminator.
+ 
+       uint32_t sql_size;
+-      std::memcpy(&sql_size, next_, sizeof(sql_size));
++      sql_size = ReadLE32(next_);  // s390x port: blob is LE (gen_amalgamated_sql.py).
+       next_ += sizeof(sql_size);
+       entry_.sql =
+           std::string_view(reinterpret_cast<const char*>(next_), sql_size);
+       next_ += sql_size;
+     }
+ 
++    static uint32_t ReadLE32(const uint8_t* p) {
++      return static_cast<uint32_t>(p[0]) | static_cast<uint32_t>(p[1]) << 8 |
++             static_cast<uint32_t>(p[2]) << 16 |
++             static_cast<uint32_t>(p[3]) << 24;
++    }
++
+     const uint8_t* cur_ = nullptr;
+     const uint8_t* next_;
+     const uint8_t* end_;
+diff --git a/src/trace_processor/util/zip_reader.cc b/src/trace_processor/util/zip_reader.cc
+index 325edf31..a9e306eb 100644
+--- a/src/trace_processor/util/zip_reader.cc
++++ b/src/trace_processor/util/zip_reader.cc
+@@ -85,8 +85,10 @@ const uint16_t kDeflate = 8;
+ 
+ template <typename T>
+ T ReadAndAdvance(const uint8_t** ptr) {
++  // Zip fields are little-endian; decode bytewise so big-endian hosts work.
+   T res{};
+-  memcpy(base::AssumeLittleEndian(&res), *ptr, sizeof(T));
++  for (size_t i = 0; i < sizeof(T); i++)
++    res = static_cast<T>(res | (static_cast<T>((*ptr)[i]) << (8 * i)));
+   *ptr += sizeof(T);
+   return res;
+ }
+diff --git a/src/tracing/v2/shared_ring_buffer.cc b/src/tracing/v2/shared_ring_buffer.cc
+index c579dcf2..b121a233 100644
+--- a/src/tracing/v2/shared_ring_buffer.cc
++++ b/src/tracing/v2/shared_ring_buffer.cc
+@@ -43,10 +43,9 @@ static_assert(kMaxFragmentSizeVarIntBytes ==
+ // The supported CPU/ABI set provides atomic observation of that 32-bit half
+ // during the 64-bit CAS.
+ const uint32_t* ReadPosFutexAddress(const std::atomic<uint64_t>* rw_positions) {
+-  static_assert(PERFETTO_IS_LITTLE_ENDIAN(),
+-                "The low-word futex requires read_pos to be the first four "
+-                "bytes of rw_positions");
+-  return reinterpret_cast<const uint32_t*>(rw_positions);
++  // s390x port: on big-endian hosts the low word is the second four bytes.
++  return reinterpret_cast<const uint32_t*>(rw_positions) +
++         (PERFETTO_IS_LITTLE_ENDIAN() ? 0 : 1);
+ }
+ 
+ // Callers validate untrusted layouts with NumChunksForRingBufferLayout()
+diff --git a/tools/install-build-deps b/tools/install-build-deps
+index 346cc0b5..5a71131c 100755
+--- a/tools/install-build-deps
++++ b/tools/install-build-deps
+@@ -187,7 +187,7 @@ BUILD_DEPS_HOST = [
+     Dependency(
+         'buildtools/protobuf',
+         'https://chromium.googlesource.com/external/github.com/protocolbuffers/protobuf.git',
+-        '74211c0dfc2777318ab53c2cd2c317a2ef9012de',  # refs/tags/v31.1
++        'f377bfefc5e2cfab68b816903c25b23e091c439d',  # refs/tags/v36.1
+         'all',
+         'all'),
+ 

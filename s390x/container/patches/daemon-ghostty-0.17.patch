@@ -1,0 +1,32 @@
+--- a/src/ghostty/mod.rs	2026-12-10 03:24:21
++++ b/src/ghostty/mod.rs	2026-12-10 03:24:28
+@@ -45,15 +45,7 @@
+         let mut raw = ptr::null_mut();
+         // SAFETY: options match the pinned C header; NULL selects Ghostty's allocator.
+         check(unsafe {
+-            ffi::ghostty_terminal_new(
+-                ptr::null(),
+-                &mut raw,
+-                ffi::GhosttyTerminalOptions {
+-                    cols: options.cols,
+-                    rows: options.rows,
+-                    max_scrollback: options.max_scrollback,
+-                },
+-            )
++            ffi::ghostty_terminal_new(ptr::null(), &mut raw, options.cols, options.rows)
+         })?;
+         let terminal = Self {
+             raw: NonNull::new(raw).context("Ghostty returned a null terminal")?,
+@@ -79,6 +71,12 @@
+                 ffi::GHOSTTY_TERMINAL_OPT_TITLE_CHANGED,
+                 Effects::title_changed as *const c_void,
+             ))?;
++            // Newer Ghostty dropped the creation options struct; the byte limit is an option now.
++            check(ffi::ghostty_terminal_set(
++                raw,
++                ffi::GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_BYTES,
++                (&options.max_scrollback as *const usize).cast(),
++            ))?;
+         }
+         Ok(terminal)
+     }

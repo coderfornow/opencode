@@ -1,0 +1,102 @@
+# opencode s390x native toolchain and artifacts (verified on s390x, 2026-12-10).
+# Builds, on s390x:
+#   /opt/node-ffi                Node 26.4.0 with node:ffi (--shared-ffi, static libffi 3.5.2)
+#   /out/libopentui.so           OpenTUI 0.9.13 native library (4 s390x patches)
+#   /out/opencode-pty            process-daemon on Ghostty 39b07b2b, built with Zig 0.17.1
+#   /out/node-pty/               node-pty built from source
+# Build:  ./prepare-context.sh /path/to/opencode && podman build --format docker -t opencode-s390x-build .   (docker format keeps SHELL)
+# Run:    podman run --init ...   (--init matters: without a reaping PID 1 the daemon's pipe tests see zombies)
+# UBI 9.7 matches a RHEL 9.7 host (glibc 2.34), so the artifacts run on the host directly. gcc-toolset-14 and
+# ninja-build come from the full RHEL repos, which podman passes in from a registered RHEL host (Simple Content Access).
+# Built on glibc 2.34, the artifacts also run on RHEL 10 (checked in the RHEL 10.3 image:
+# node:ffi, the OpenTUI render and the native libraries all load). A UBI 10 build (glibc 2.39) would not run on RHEL 9.
+FROM registry.access.redhat.com/ubi9/ubi:9.7
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+ARG NODE_VERSION=26.4.0
+ARG LIBFFI_VERSION=3.5.2
+ARG LIBFFI_SHA256=f3a3082a23b37c293a4fcd1053147b371f2ff91fa7ea1b2a52e335676bac82dc
+ARG ZIG_VERSION=0.17.1
+ARG RUST_TOOLCHAIN=1.90.0
+ARG OPENTUI_TAG=v0.9.13
+ARG GHOSTTY_REV=39b07b2b9319a322d81247dacc66ee447401c92b
+ARG NODE_PTY_VERSION=1.2.0-beta.12
+ARG JOBS=16
+
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo \
+    PATH=/opt/node-ffi/bin:/opt/cargo/bin:/opt/zig:$PATH \
+    npm_config_python=python3.12
+
+RUN dnf -y install gcc-toolset-14 gcc gcc-c++ git make cmake ninja-build python3.12 \
+      openssl-devel zlib-devel pkgconf-pkg-config xz tar gzip which findutils procps-ng diffutils patch file && \
+    dnf clean all
+
+# libffi 3.5.2, static and PIC: RHEL 9's 3.4.2 lacks FFI_VERSION_STRING, which Node 26 needs.
+RUN source /opt/rh/gcc-toolset-14/enable && cd /tmp && \
+    curl -fsSLO https://github.com/libffi/libffi/releases/download/v$LIBFFI_VERSION/libffi-$LIBFFI_VERSION.tar.gz && \
+    echo "$LIBFFI_SHA256  libffi-$LIBFFI_VERSION.tar.gz" | sha256sum -c - && \
+    tar -xzf libffi-$LIBFFI_VERSION.tar.gz && cd libffi-$LIBFFI_VERSION && \
+    ./configure --prefix=/opt/libffi --libdir=/opt/libffi/lib --disable-shared --enable-static --with-pic --disable-docs && \
+    make -j$JOBS && make install && cd / && rm -rf /tmp/libffi-*
+
+# Node with node:ffi. The official s390x tarball has no FFI (bundled libffi lacks an s390x backend). ~25 min on 16 CPUs.
+RUN source /opt/rh/gcc-toolset-14/enable && cd /tmp && \
+    curl -fsSLO https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION.tar.xz && \
+    curl -fsSL https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt | grep " node-v$NODE_VERSION.tar.xz\$" | sha256sum -c - && \
+    tar -xJf node-v$NODE_VERSION.tar.xz && cd node-v$NODE_VERSION && \
+    python3.12 configure.py --prefix=/opt/node-ffi --shared-ffi \
+      --shared-ffi-includes=/opt/libffi/include --shared-ffi-libpath=/opt/libffi/lib && \
+    make -j$JOBS && make install && cd / && rm -rf /tmp/node-v* && \
+    node -p 'process.config.variables.node_use_ffi'
+
+# Zig 0.17.1 (OpenTUI and Ghostty; 0.16.0 has no s390x C ABI for by-value structs, ziglang/zig#35799).
+RUN cd /tmp && curl -fsSL https://ziglang.org/download/index.json -o zig-index.json && \
+    url=$(python3.12 -I -c "import json,sys;print(json.load(open('zig-index.json'))[sys.argv[1]]['s390x-linux']['tarball'])" $ZIG_VERSION) && \
+    sum=$(python3.12 -I -c "import json,sys;print(json.load(open('zig-index.json'))[sys.argv[1]]['s390x-linux']['shasum'])" $ZIG_VERSION) && \
+    curl -fsSL "$url" -o zig.tar.xz && echo "$sum  zig.tar.xz" | sha256sum -c - && \
+    mkdir /opt/zig && tar -xJf zig.tar.xz -C /opt/zig --strip-components=1 && rm -f zig.tar.xz zig-index.json && zig version
+
+RUN curl -fsSL https://static.rust-lang.org/rustup/dist/s390x-unknown-linux-gnu/rustup-init -o /tmp/rustup-init && \
+    chmod +x /tmp/rustup-init && /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain $RUST_TOOLCHAIN && \
+    rm /tmp/rustup-init && rustc --version
+
+COPY patches /src/patches
+COPY tests /src/tests
+
+# OpenTUI native library. Patches: s390x target, bundle-libcxx big-endian ELF, ghostty-vt on s390x (+test
+# alignment), scene style record decoded as a host-order word. Video is off: FFmpeg's build script needs Bun.
+RUN mkdir -p /out && cd /src && git clone -q --depth 1 --branch $OPENTUI_TAG https://github.com/anomalyco/opentui.git && \
+    cd opentui && for p in opentui-s390x-target opentui-bundle-libcxx-endian opentui-s390x-ghostty-tests opentui-scene-style-endian; do \
+      git apply /src/patches/$p.patch; done && \
+    cd packages/native && sh scripts/prepare-zig-deps.sh && zig build -Doptimize=ReleaseFast -j$JOBS && \
+    cp lib/s390x-linux/libopentui.so /out/ && file /out/libopentui.so
+
+# Headless render check through node:ffi. @opentui/core's npm build only accepts arm64/x64; allow s390x.
+RUN mkdir /src/opentui-smoke && cd /src/opentui-smoke && npm init -y >/dev/null && \
+    npm install --no-audit --no-fund @opentui/core@${OPENTUI_TAG#v} && \
+    grep -l "Unsupported OpenTUI Node asset target" node_modules/@opentui/core/*.js | \
+      xargs sed -i -E 's/([A-Za-z_$][A-Za-z0-9_$]*)\.arch !== "x64"\)/\1.arch !== "x64" \&\& \1.arch !== "s390x")/' && \
+    cp /src/tests/opentui-smoke.mjs . && \
+    OPENTUI_LIB_PATH=/out/libopentui.so node --experimental-ffi opentui-smoke.mjs
+
+# process-daemon (opencode-pty) on the first Ghostty revision that builds with Zig 0.17. Its C API differs from the
+# repo's pin only in ghostty_terminal_new; ffi.rs is regenerated (diff from script/ghostty-bindings, bindgen 0.72.1).
+COPY process-daemon /src/process-daemon
+RUN git init -q /src/ghostty && cd /src/ghostty && \
+    git fetch -q --depth=1 https://github.com/ghostty-org/ghostty.git $GHOSTTY_REV && git checkout -q FETCH_HEAD && \
+    cd /src/process-daemon && rm -rf target && echo $GHOSTTY_REV > ghostty-revision && \
+    patch -p0 src/ghostty/ffi.rs < /src/patches/daemon-ghostty-g017-ffi.diff && \
+    git apply -p1 /src/patches/daemon-ghostty-0.17.patch && \
+    source /opt/rh/gcc-toolset-14/enable && \
+    GHOSTTY_SOURCE_DIR=/src/ghostty cargo build --release -j$JOBS && \
+    GHOSTTY_SOURCE_DIR=/src/ghostty python3.12 /src/tests/subreaper.py \
+      cargo test --release --lib --tests -- --test-threads=1 && \
+    cp target/release/opencode-pty /out/ && file /out/opencode-pty
+
+# node-pty from source (no s390x prebuilds).
+RUN source /opt/rh/gcc-toolset-14/enable && mkdir /src/node-pty && cd /src/node-pty && npm init -y >/dev/null && \
+    npm install --no-audit --no-fund --build-from-source node-pty@$NODE_PTY_VERSION && \
+    cp /src/tests/pty-test.mjs . && node pty-test.mjs && cp -R node_modules/node-pty /out/node-pty
+
+WORKDIR /work
+CMD ["bash"]

@@ -1,0 +1,22 @@
+--- a/packages/native/src/context-abi.zig	2026-12-10 03:34:47
++++ b/packages/native/src/context-abi.zig	2026-12-10 03:35:01
+@@ -1837,7 +1837,18 @@
+     if (header.fields == c.OT_SCENE_PROPERTY_STYLE) {
+         const style = readProperty(c.ot_scene_style_property, payload);
+         if (style.reserved != 0) return error.InvalidOptions;
+-        return core.sceneSetStyleLocked(handle, style.group, style.kind, style.edge, style.unit, style.value, style.flags);
++        // JS stages group | kind << 8 | edge << 16 | unit << 24 as one host-order u32 word, so
++        // decode the word rather than the four bytes: identical on little-endian, correct on s390x.
++        const packed_target = readProperty(u32, payload);
++        return core.sceneSetStyleLocked(
++            handle,
++            packed_target & 0xff,
++            (packed_target >> 8) & 0xff,
++            (packed_target >> 16) & 0xff,
++            packed_target >> 24,
++            style.value,
++            style.flags,
++        );
+     }
+     var paint: scene.Paint = .{};
+     var offset: usize = 0;

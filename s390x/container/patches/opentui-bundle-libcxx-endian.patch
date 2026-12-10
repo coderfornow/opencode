@@ -1,0 +1,49 @@
+--- a/packages/native/scripts/bundle-libcxx.zig
++++ b/packages/native/scripts/bundle-libcxx.zig
+@@ -16,6 +16,8 @@
+ 
+ const std = @import("std");
+ const elf = std.elf;
++/// Objects are read with bytesToValue (host order), so they must match the host: native builds only.
++const native = @import("builtin").cpu.arch.endian();
+ 
+ const Member = struct { name: []const u8, data: []u8 };
+ const Names = std.StringHashMapUnmanaged(void);
+@@ -163,12 +165,12 @@
+     shdrs: []elf.Elf64_Shdr,
+     symtab: usize,
+ 
+-    /// Linux targets are 64-bit little-endian; anything else fails the build.
++    /// Linux targets are 64-bit and must match the host byte order (s390x is big-endian).
+     fn parse(arena: std.mem.Allocator, data: []const u8) !Object {
+         if (data.len < 64 or !std.mem.startsWith(u8, data, elf.MAGIC) or data[elf.EI_CLASS] != elf.ELFCLASS64 or
+-            data[elf.EI_DATA] != elf.ELFDATA2LSB) return error.NotElf64Le;
+-        const shoff = std.mem.readInt(u64, data[40..48], .little);
+-        const shnum = std.mem.readInt(u16, data[60..62], .little);
++            data[elf.EI_DATA] != @as(u8, if (native == .little) elf.ELFDATA2LSB else elf.ELFDATA2MSB)) return error.NotElf64HostEndian;
++        const shoff = std.mem.readInt(u64, data[40..48], native);
++        const shnum = std.mem.readInt(u16, data[60..62], native);
+         if (shnum == 0 or shnum >= elf.SHN_LORESERVE) return error.TooManySections;
+         const shdrs = try arena.alloc(elf.Elf64_Shdr, shnum);
+         var symtab: ?usize = null;
+@@ -228,7 +230,7 @@
+         }
+         if (local_pass) object.shdrs[object.symtab].sh_info = next;
+     }
+-    const shoff = std.mem.readInt(u64, data[40..48], .little);
++    const shoff = std.mem.readInt(u64, data[40..48], native);
+     for (object.shdrs, 0..) |*shdr, i| {
+         if (shdr.sh_link != object.symtab and i != object.symtab) continue;
+         switch (shdr.sh_type) {
+@@ -236,9 +238,9 @@
+                 const size: usize = if (shdr.sh_type == elf.SHT_RELA) @sizeOf(elf.Elf64_Rela) else @sizeOf(elf.Elf64_Rel);
+                 var at = shdr.sh_offset + 8;
+                 while (at < shdr.sh_offset + shdr.sh_size) : (at += size) {
+-                    const info = std.mem.readInt(u64, data[at..][0..8], .little);
++                    const info = std.mem.readInt(u64, data[at..][0..8], native);
+                     const index: u64 = new_index[@intCast(info >> 32)];
+-                    std.mem.writeInt(u64, data[at..][0..8], index << 32 | (info & 0xffff_ffff), .little);
++                    std.mem.writeInt(u64, data[at..][0..8], index << 32 | (info & 0xffff_ffff), native);
+                 }
+             },
+             // The address-significance table lists symbol indices; without it the linker only folds less.
